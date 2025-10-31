@@ -9,7 +9,8 @@
     "test": "node test-setup.js",
     "test-setup": "node test-setup.js",
     "connector": "node device-connector.js",
-    "test-device": "node device-connector.js"
+    "in-device": "nodemon in-connector.js",
+    "out-device": "nodemon out-connector.js"
   },
   "keywords": [
     "essl",

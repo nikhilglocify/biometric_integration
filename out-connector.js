@@ -13,7 +13,7 @@ const axios = require('axios');
 const DEVICE_CONFIG = {
   ip: process.env.DEVICE_IP || '192.168.0.202',
   port: Number(process.env.DEVICE_PORT || 4370),
-  deviceId: Number(process.env.DEVICE_ID || 1),
+  deviceId: Number(process.env.DEVICE_ID || 2),
   timeout: 10000,
   inport: 5200
 };
@@ -68,8 +68,8 @@ function formatLogForBackend(log) {
   return {
     employeeId,
     deviceId: `x2008_${DEVICE_CONFIG.deviceId}`,
-    punchTime: when ? when.toLocaleString() : undefined,
-    punchType: 'IN',
+    punchTime: when ? when.toISOString() : undefined,
+    punchType: 'OUT',
     biometricType: mapVerifyMode(log.verifyType),
     verificationMode: log.verifyType ?? null,
     workCode: log.workCode ?? null,
@@ -125,6 +125,7 @@ async function connectToDevice() {
   try {
     zk = new ZKLib(DEVICE_CONFIG.ip, DEVICE_CONFIG.port, DEVICE_CONFIG.timeout, DEVICE_CONFIG.inport);
     await zk.createSocket();
+    await zk.enableDevice(); // Enable the device
     
     console.log('✅ Connected to ESSL device successfully!');
     isConnected = true;
@@ -200,12 +201,12 @@ async function setupRealtimeEvents() {
           console.log("📡 Attempting getRealTimeLogs with callback...");
           
           // Method 1: Direct callback
-          const result = await zk.getRealTimeLogs((log) => {
-            console.log('\n🔔 NEW PUNCH DETECTED!');
+          const result = await zk.getRealTimeLogs(async (log) => {
+            console.log('\n🔔 NEW PUNCH DETECTED!',log);
             console.log('Raw real-time log:', JSON.stringify(log, null, 2));
             const formattedLog = formatLogForBackend(log);
             console.log('Formatted for backend:', JSON.stringify(formattedLog, null, 2));
-            // postToBackend(formattedLog);
+            await maybePostIfEmployeeExists(formattedLog);
           });
           
           console.log('✅ getRealTimeLogs started, result:', result);
@@ -227,6 +228,7 @@ async function setupRealtimeEvents() {
         console.log('Raw real-time log:', JSON.stringify(log, null, 2));
         const formattedLog = formatLogForBackend(log);
         console.log('Formatted for backend:', JSON.stringify(formattedLog, null, 2));
+        maybePostIfEmployeeExists(formattedLog);
       });
       await zk.enableRealtime();
       console.log('✅ Real-time events enabled (enableRealtime/on)');
@@ -254,6 +256,38 @@ async function postToBackend(logData) {
     return true;
   } catch (error) {
     console.log('❌ Failed to post to backend:', error.response?.data || error.message);
+    return false;
+  }
+}
+
+async function employeeExists(employeeId) {
+  if (!employeeId) return false;
+  try {
+    const res = await axios.get(`${BACKEND_CONFIG.url}/api/employees/${encodeURIComponent(employeeId)}`, {
+      timeout: 4000
+    });
+    return Boolean(res && res.status === 200);
+  } catch (error) {
+    if (error?.response?.status === 404) return false;
+    console.log('⚠️  Employee existence check failed:', error.response?.data || error.message);
+    return false;
+  }
+}
+
+async function maybePostIfEmployeeExists(payload) {
+  try {
+    if (!payload?.employeeId) {
+      console.log('⚠️  Missing employeeId; skipping backend post');
+      return false;
+    }
+    const exists = await employeeExists(payload.employeeId);
+    if (!exists) {
+      console.log(`🚫 Employee ${payload.employeeId} not found in backend; not recording punch`);
+      return false;
+    }
+    return await postToBackend(payload);
+  } catch (e) {
+    console.log('⚠️  Failed to conditionally post:', e.message);
     return false;
   }
 }
