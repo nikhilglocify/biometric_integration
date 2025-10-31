@@ -163,6 +163,7 @@ async function fetchAttendanceLogs() {
       console.log('\n📝 Sample logs:');
       data.slice(0, 5).forEach((log, index) => {
         console.log(`\n--- Log ${index + 1} ---`);
+        console.log("GET zk.getAttendances(); RAW LOG DATA", log);
         console.log('Raw log:', JSON.stringify(log, null, 2));
         
         const formattedLog = formatLogForBackend(log);
@@ -280,11 +281,11 @@ async function maybePostIfEmployeeExists(payload) {
       console.log('⚠️  Missing employeeId; skipping backend post');
       return false;
     }
-    const exists = await employeeExists(payload.employeeId);
-    if (!exists) {
-      console.log(`🚫 Employee ${payload.employeeId} not found in backend; not recording punch`);
-      return false;
-    }
+    // const exists = await employeeExists(payload.employeeId);
+    // if (!exists) {
+    //   console.log(`🚫 Employee ${payload.employeeId} not found in backend; not recording punch`);
+    //   return false;
+    // }
     return await postToBackend(payload);
   } catch (e) {
     console.log('⚠️  Failed to conditionally post:', e.message);
@@ -340,7 +341,7 @@ async function main() {
   }
   
   // Step 3: Fetch existing logs
-//   const logs = await fetchAttendanceLogs();
+  // const logs = await fetchAttendanceLogs();
   
   // Step 4: Setup real-time monitoring
   await setupRealtimeEvents();

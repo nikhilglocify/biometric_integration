@@ -282,11 +282,11 @@ async function maybePostIfEmployeeExists(payload) {
       console.log('⚠️  Missing employeeId; skipping backend post');
       return false;
     }
-    const exists = await employeeExists(payload.employeeId);
-    if (!exists) {
-      console.log(`🚫 Employee ${payload.employeeId} not found in backend; not recording punch`);
-      return false;
-    }
+    // const exists = await employeeExists(payload.employeeId);
+    // if (!exists) {
+    //   console.log(`🚫 Employee ${payload.employeeId} not found in backend; not recording punch`);
+    //   return false;
+    // }
     return await postToBackend(payload);
   } catch (e) {
     console.log('⚠️  Failed to conditionally post:', e.message);
